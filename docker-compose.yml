@@ -1,0 +1,51 @@
+services:
+  auth-api:
+    image: auth-api
+    build:
+      context: ./auth-api
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_URL: jdbc:postgresql://db:5432/${DB_NAME}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      SERVICE_B_URL: http://data-api:8081/api/transform
+      SPRING_PROFILES_ACTIVE: docker
+    networks: [winwin-net]
+
+  db:
+    image: postgres:18.0-alpine
+    container_name: postgres-db
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [winwin-net]
+
+  data-api:
+    image: data-api
+    build:
+      context: ./data-api
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8081
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+    networks: [winwin-net]
+
+networks:
+  winwin-net:
+    driver: bridge
